@@ -19,6 +19,10 @@ from src.analysis.error_pattern_detector import (
     detect_errors_close_in_time
 )
 
+from src.analysis.root_cause_detector import (
+    diagnose_root_cause
+)
+
 
 def run_investigation(scenario):
 
@@ -59,7 +63,10 @@ def run_investigation(scenario):
         time_window=10
     )
 
-    # STEP 8: Combine investigation findings
+    # STEP 8: Predict root cause
+    diagnosis = diagnose_root_cause(error_logs)
+
+    # STEP 9: Combine investigation findings
     investigation_report = {
         "scenario": scenario,
         "incident_file": log_file,
@@ -71,13 +78,21 @@ def run_investigation(scenario):
         ],
         "repeated_errors": repeated_errors,
         "time_based_patterns": time_patterns,
-        "investigation_note": (
-            "These findings are investigation clues, "
-            "not confirmed root causes."
-        )
+
+        "predicted_root_cause": diagnosis[
+            "predicted_failure"
+        ],
+
+        "diagnosis_method": "Rule-based",
+
+        "diagnosis_scores": diagnosis["scores"],
+
+        "supporting_evidence": diagnosis["evidence"],
+
+        "investigation_note": diagnosis["diagnosis_note"]
     }
 
-    # STEP 9: Save investigation report
+    # STEP 10: Save investigation report
     output_file = (
         "data/simulations/investigation_report.json"
     )
@@ -110,4 +125,5 @@ if __name__ == "__main__":
     else:
         print("\nInvalid scenario!")
         print("Please choose a valid scenario.")
+
 
