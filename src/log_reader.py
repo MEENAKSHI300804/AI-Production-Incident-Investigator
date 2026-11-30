@@ -92,17 +92,19 @@ def save_report(report, output_file):
 
 # MAIN PROGRAM
 
-file_path = "data/incident_001.log"
-output_file = "data/incident_report.json"
+if __name__ == "__main__":
 
-logs = read_logs(file_path)
-error_logs = extract_errors(logs)
-error_count = count_errors(error_logs)
+    file_path = "data/incident_001.log"
+    output_file = "data/incident_report.json"
 
-report = generate_incident_report(logs, error_logs, error_count)
+    logs = read_logs(file_path)
+    error_logs = extract_errors(logs)
+    error_count = count_errors(error_logs)
 
-print("\nINCIDENT REPORT")
-print("====================")
-print(json.dumps(report, indent=4))
+    report = generate_incident_report(logs, error_logs, error_count)
 
-save_report(report, output_file)
+    print("\nINCIDENT REPORT")
+    print("====================")
+    print(json.dumps(report, indent=4))
+
+    save_report(report, output_file)
