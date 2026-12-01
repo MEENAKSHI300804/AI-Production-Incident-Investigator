@@ -70,6 +70,12 @@ def collect_investigation_data(scenario):
         "diagnosis_method": "Rule-based",
         "diagnosis_scores": diagnosis["scores"],
         "supporting_evidence": diagnosis["evidence"],
+        "confidence_percentage": diagnosis[
+            "confidence_percentage"
+        ],
+        "confidence_level": diagnosis[
+            "confidence_level"
+        ],
         "investigation_note": diagnosis["diagnosis_note"]
     }
 

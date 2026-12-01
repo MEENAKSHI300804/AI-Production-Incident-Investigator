@@ -82,6 +82,8 @@ def test_empty_logs():
     result = diagnose_root_cause([])
 
     assert result["predicted_failure"] == "Unknown"
+
+
 def test_order_failure_not_misclassified_as_api():
 
     logs = [
@@ -97,3 +99,42 @@ def test_order_failure_not_misclassified_as_api():
     )
 
     assert result["scores"]["API Service Failure"] == 0
+
+
+def test_single_keyword_has_low_confidence():
+
+    logs = [
+        "ERROR Database connection timeout"
+    ]
+
+    result = diagnose_root_cause(logs)
+
+    assert result["predicted_failure"] == "Unknown"
+    assert result["confidence_level"] == "Low"
+
+
+def test_equal_scores_are_ambiguous():
+
+    logs = [
+        "ERROR Database connection timeout",
+        "ERROR Payment gateway timeout"
+    ]
+
+    result = diagnose_root_cause(logs)
+
+    assert result["predicted_failure"] == "Ambiguous"
+    assert result["confidence_level"] == "Low"
+
+
+def test_confidence_fields_are_returned():
+
+    logs = [
+        "ERROR Database connection timeout",
+        "ERROR Database connection refused"
+    ]
+
+    result = diagnose_root_cause(logs)
+
+    assert "confidence_percentage" in result
+    assert "confidence_level" in result
+    assert "diagnosis_note" in result
