@@ -9,12 +9,16 @@ FAILURE_SCENARIOS = {
     "database": {
         "ground_truth": "Database Connection Failure",
         "logs": [
+            "INFO Application health check passed",
             "WARNING Database response time increased",
             "ERROR Database connection timeout",
+            "INFO User authentication successful",
             "ERROR Database connection refused",
             "ERROR Payment processing failed",
+            "WARNING Cache response time increased",
             "ERROR Order creation failed",
-            "ERROR Database connection timeout"
+            "ERROR Database connection timeout",
+            "ERROR Cache refresh failed"
         ]
     },
 
@@ -23,9 +27,12 @@ FAILURE_SCENARIOS = {
         "logs": [
             "INFO Payment request received",
             "WARNING Payment gateway response delayed",
+            "INFO User authentication successful",
             "ERROR Payment gateway timeout",
             "ERROR Payment transaction failed",
-            "ERROR Payment service unavailable"
+            "WARNING Payment retry scheduled",
+            "ERROR Payment service unavailable",
+            "ERROR Email notification failed"
         ]
     },
 
@@ -34,9 +41,12 @@ FAILURE_SCENARIOS = {
         "logs": [
             "INFO API request received",
             "WARNING API response time increased",
+            "INFO Authentication token validated",
             "ERROR API request timeout",
             "ERROR Service unavailable",
-            "ERROR API internal server error"
+            "WARNING API retry scheduled",
+            "ERROR API internal server error",
+            "ERROR Cache refresh failed"
         ]
     },
 
@@ -45,15 +55,19 @@ FAILURE_SCENARIOS = {
         "logs": [
             "INFO Order request received",
             "WARNING Order processing delayed",
+            "INFO Inventory check completed",
             "ERROR Order validation failed",
             "ERROR Order creation failed",
-            "ERROR Order processing service unavailable"
+            "WARNING Shipping estimate delayed",
+            "ERROR Order processing service unavailable",
+            "ERROR Email notification failed"
         ]
     }
 }
 
 
 def simulate_failure(scenario):
+
     if scenario not in FAILURE_SCENARIOS:
         raise ValueError(
             f"Unknown scenario: {scenario}. "
@@ -71,6 +85,7 @@ def simulate_failure(scenario):
     generated_logs = []
 
     for index, message in enumerate(logs):
+
         timestamp = start_time + timedelta(seconds=index * 5)
 
         log_entry = (
@@ -89,10 +104,13 @@ def simulate_failure(scenario):
 
 
 def save_simulation(simulation):
+
     output_directory = Path("data/simulations")
+
     output_directory.mkdir(parents=True, exist_ok=True)
 
     log_file = output_directory / "simulated_incident.log"
+
     truth_file = output_directory / "ground_truth.json"
 
     with open(log_file, "w") as file:
@@ -108,12 +126,17 @@ def save_simulation(simulation):
         json.dump(ground_truth, file, indent=4)
 
     print("\nSimulation completed!")
+
     print("Generated logs:", log_file)
+
     print("Ground truth:", truth_file)
 
 
 if __name__ == "__main__":
-    scenario = random.choice(list(FAILURE_SCENARIOS.keys()))
+
+    scenario = random.choice(
+        list(FAILURE_SCENARIOS.keys())
+    )
 
     simulation = simulate_failure(scenario)
 
@@ -121,6 +144,7 @@ if __name__ == "__main__":
     print("============================")
 
     print("Selected scenario:", scenario)
+
     print("Actual failure:", simulation["ground_truth"])
 
     print("\nGENERATED LOGS")

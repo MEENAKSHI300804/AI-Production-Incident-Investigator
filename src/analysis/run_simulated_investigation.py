@@ -58,24 +58,42 @@ def collect_investigation_data(scenario):
         "incident_file": log_file,
         "total_logs": len(logs),
         "total_errors": len(error_logs),
+
         "error_frequency": error_count,
+
         "most_frequent_error": incident_report[
             "most_frequent_error"
         ],
+
         "repeated_errors": repeated_errors,
+
         "time_based_patterns": time_patterns,
+
         "predicted_root_cause": diagnosis[
             "predicted_failure"
         ],
+
         "diagnosis_method": "Rule-based",
+
+        # Number of matching log occurrences
         "diagnosis_scores": diagnosis["scores"],
+
+        # Number of distinct matching messages
+        "unique_evidence_scores": diagnosis[
+            "unique_evidence_scores"
+        ],
+
+        # Original log entries supporting each diagnosis
         "supporting_evidence": diagnosis["evidence"],
+
         "confidence_percentage": diagnosis[
             "confidence_percentage"
         ],
+
         "confidence_level": diagnosis[
             "confidence_level"
         ],
+
         "investigation_note": diagnosis["diagnosis_note"]
     }
 
@@ -104,15 +122,23 @@ def display_investigation_report(report):
 def run_investigation(scenario):
 
     if scenario not in FAILURE_SCENARIOS:
+
         print("\nInvalid scenario:", scenario)
-        print("Choose from:", ", ".join(FAILURE_SCENARIOS.keys()))
+
+        print(
+            "Choose from:",
+            ", ".join(FAILURE_SCENARIOS.keys())
+        )
+
         return None
 
     try:
 
         report = collect_investigation_data(scenario)
 
-        output_file = "data/simulations/investigation_report.json"
+        output_file = (
+            "data/simulations/investigation_report.json"
+        )
 
         save_investigation_report(report, output_file)
 
@@ -125,16 +151,19 @@ def run_investigation(scenario):
     except FileNotFoundError as error:
 
         print("\nError: Required log file was not found.")
+
         print("Details:", error)
 
     except OSError as error:
 
         print("\nFile operation failed.")
+
         print("Details:", error)
 
     except ValueError as error:
 
         print("\nInvalid investigation input.")
+
         print("Details:", error)
 
     return None

@@ -138,3 +138,62 @@ def test_confidence_fields_are_returned():
     assert "confidence_percentage" in result
     assert "confidence_level" in result
     assert "diagnosis_note" in result
+
+
+def test_duplicate_logs_do_not_increase_unique_evidence():
+
+    logs = [
+        "ERROR Database connection timeout",
+        "ERROR Database connection timeout"
+    ]
+
+    result = diagnose_root_cause(logs)
+
+    assert result["scores"]["Database Connection Failure"] == 2
+
+    assert (
+        result["unique_evidence_scores"]["Database Connection Failure"]
+        == 1
+    )
+
+    assert result["predicted_failure"] == "Unknown"
+    assert result["confidence_percentage"] == 50
+    assert result["confidence_level"] == "Low"
+
+
+def test_timestamped_duplicate_logs_are_recognised():
+
+    logs = [
+        "2026-12-02 19:40:10 ERROR Database connection timeout",
+        "2026-12-02 19:40:15 ERROR Database connection timeout"
+    ]
+
+    result = diagnose_root_cause(logs)
+
+    assert result["scores"]["Database Connection Failure"] == 2
+
+    assert (
+        result["unique_evidence_scores"]["Database Connection Failure"]
+        == 1
+    )
+
+    assert result["predicted_failure"] == "Unknown"
+
+
+def test_distinct_database_errors_count_as_unique_evidence():
+
+    logs = [
+        "ERROR Database connection timeout",
+        "ERROR Database connection refused"
+    ]
+
+    result = diagnose_root_cause(logs)
+
+    assert (
+        result["unique_evidence_scores"]["Database Connection Failure"]
+        == 2
+    )
+
+    assert result["predicted_failure"] == (
+        "Database Connection Failure"
+    )

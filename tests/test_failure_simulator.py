@@ -12,7 +12,7 @@ def test_database_failure():
 
     assert result["scenario"] == "database"
     assert result["ground_truth"] == "Database Connection Failure"
-    assert len(result["logs"]) == 6
+    assert len(result["logs"]) == 10
 
 
 def test_payment_failure():
@@ -20,7 +20,7 @@ def test_payment_failure():
 
     assert result["scenario"] == "payment"
     assert result["ground_truth"] == "Payment Gateway Failure"
-    assert len(result["logs"]) == 5
+    assert len(result["logs"]) == 8
 
 
 def test_api_failure():
@@ -28,7 +28,7 @@ def test_api_failure():
 
     assert result["scenario"] == "api"
     assert result["ground_truth"] == "API Service Failure"
-    assert len(result["logs"]) == 5
+    assert len(result["logs"]) == 8
 
 
 def test_order_failure():
@@ -36,7 +36,7 @@ def test_order_failure():
 
     assert result["scenario"] == "order"
     assert result["ground_truth"] == "Order Processing Failure"
-    assert len(result["logs"]) == 5
+    assert len(result["logs"]) == 8
 
 
 def test_invalid_scenario():
@@ -51,3 +51,24 @@ def test_all_scenarios_available():
         "api",
         "order"
     }
+
+
+def test_logs_contain_different_severity_levels():
+    result = simulate_failure("database")
+
+    logs = result["logs"]
+
+    assert any(" INFO " in log for log in logs)
+    assert any(" WARNING " in log for log in logs)
+    assert any(" ERROR " in log for log in logs)
+
+
+def test_logs_contain_unrelated_error():
+    result = simulate_failure("database")
+
+    logs = result["logs"]
+
+    assert any(
+        "Cache refresh failed" in log
+        for log in logs
+    )
