@@ -3,7 +3,11 @@ import json
 
 from src.simulator.failure_simulator import FAILURE_SCENARIOS
 from src.analysis.run_simulated_investigation import run_investigation
-from evaluation.evaluator import evaluate_investigation
+
+from evaluation.evaluator import (
+    evaluate_investigation,
+    calculate_classification_metrics
+)
 
 
 def run_benchmark():
@@ -18,27 +22,34 @@ def run_benchmark():
 
     benchmark_results = []
 
-    correct_predictions = 0
-
     total_scenarios = len(FAILURE_SCENARIOS)
 
-    # Test every available failure scenario
+    # Get the expected failure categories.
+    class_labels = [
+        scenario_data["ground_truth"]
+        for scenario_data in FAILURE_SCENARIOS.values()
+    ]
+
+    # Test every available failure scenario.
     for scenario in FAILURE_SCENARIOS:
 
         print("\n\nTESTING SCENARIO:", scenario.upper())
 
-        # STEP 1: Run the investigation
-        run_investigation(scenario)
+        # STEP 1: Run the investigation.
+        investigation_report = run_investigation(
+            scenario
+        )
 
-        # STEP 2: Evaluate its prediction
+        if investigation_report is None:
+            raise RuntimeError(
+                f"Investigation failed for scenario: {scenario}"
+            )
+
+        # STEP 2: Evaluate its prediction.
         result = evaluate_investigation(
             investigation_file,
             ground_truth_file
         )
-
-        # STEP 3: Count correct predictions
-        if result["is_correct"]:
-            correct_predictions += 1
 
         result["scenario"] = scenario
 
@@ -47,29 +58,48 @@ def run_benchmark():
         print("\nSCENARIO EVALUATION")
         print(json.dumps(result, indent=4))
 
-    # STEP 4: Calculate accuracy
-    accuracy = (
-        correct_predictions / total_scenarios
-    ) * 100
+    # STEP 3: Calculate multiclass metrics.
+    metrics = calculate_classification_metrics(
+        benchmark_results,
+        class_labels
+    )
 
-    # STEP 5: Create final benchmark report
+    correct_predictions = sum(
+        result["is_correct"]
+        for result in benchmark_results
+    )
+
+    incorrect_predictions = (
+        total_scenarios - correct_predictions
+    )
+
+    # STEP 4: Create final benchmark report.
     benchmark_report = {
         "total_scenarios": total_scenarios,
         "correct_predictions": correct_predictions,
-        "incorrect_predictions": (
-            total_scenarios - correct_predictions
-        ),
-        "accuracy_percentage": accuracy,
+        "incorrect_predictions": incorrect_predictions,
+        "accuracy_percentage": metrics[
+            "accuracy_percentage"
+        ],
+        "confusion_matrix": metrics[
+            "confusion_matrix"
+        ],
+        "per_class_metrics": metrics[
+            "per_class_metrics"
+        ],
+        "macro_average": metrics[
+            "macro_average"
+        ],
         "scenario_results": benchmark_results
     }
 
-    # STEP 6: Display final results
+    # STEP 5: Display final results.
     print("\n\nFINAL BENCHMARK RESULTS")
     print("=======================")
 
     print(json.dumps(benchmark_report, indent=4))
 
-    # STEP 7: Save benchmark report
+    # STEP 6: Save benchmark report.
     output_file = (
         "data/simulations/benchmark_report.json"
     )
