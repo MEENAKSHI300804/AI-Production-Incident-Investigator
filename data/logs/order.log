@@ -1,0 +1,3 @@
+2026-12-04 10:03:01 INFO Order service started
+2026-12-04 10:03:05 ERROR Order validation failed
+2026-12-04 10:03:10 ERROR Order creation failed
