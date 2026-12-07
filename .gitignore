@@ -1,7 +1,18 @@
+# Python environments
+.venv/
+.venv312/
+venv/
+
+# Python cache
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Environment variables
 .env
-.venv/
-venv/
+
+# Vector database
 chroma_db/
+
+# Generated files
 .DS_Store
