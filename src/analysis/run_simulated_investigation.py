@@ -23,15 +23,21 @@ from src.analysis.root_cause_detector import (
     diagnose_root_cause
 )
 
+from src.retrieval.rag_pipeline import (
+    build_rag_context
+)
+
 
 def collect_investigation_data(scenario):
 
+    # Step 1: Generate a simulated incident
     simulation = simulate_failure(scenario)
 
     save_simulation(simulation)
 
     log_file = "data/simulations/simulated_incident.log"
 
+    # Step 2: Read and analyze logs
     logs = read_logs(log_file)
 
     error_logs = extract_errors(logs)
@@ -44,6 +50,7 @@ def collect_investigation_data(scenario):
         error_count
     )
 
+    # Step 3: Detect error patterns
     repeated_errors = detect_repeated_errors(error_logs)
 
     time_patterns = detect_errors_close_in_time(
@@ -51,8 +58,28 @@ def collect_investigation_data(scenario):
         time_window=10
     )
 
+    # Step 4: Perform rule-based root-cause diagnosis
     diagnosis = diagnose_root_cause(error_logs)
 
+    # Step 5: Prepare a query for semantic retrieval
+    most_frequent_error = incident_report[
+        "most_frequent_error"
+    ]
+
+    if most_frequent_error:
+        rag_query = str(most_frequent_error)
+    else:
+        rag_query = (
+            f"Production incident in {scenario} scenario"
+        )
+
+    # Step 6: Retrieve relevant historical log evidence
+    rag_result = build_rag_context(
+        query_text=rag_query,
+        n_results=3
+    )
+
+    # Step 7: Combine investigation results
     investigation_report = {
         "scenario": scenario,
         "incident_file": log_file,
@@ -61,29 +88,25 @@ def collect_investigation_data(scenario):
 
         "error_frequency": error_count,
 
-        "most_frequent_error": incident_report[
-            "most_frequent_error"
-        ],
+        "most_frequent_error": most_frequent_error,
 
         "repeated_errors": repeated_errors,
 
         "time_based_patterns": time_patterns,
 
+        # Rule-based diagnosis
         "predicted_root_cause": diagnosis[
             "predicted_failure"
         ],
 
         "diagnosis_method": "Rule-based",
 
-        # Number of matching log occurrences
         "diagnosis_scores": diagnosis["scores"],
 
-        # Number of distinct matching messages
         "unique_evidence_scores": diagnosis[
             "unique_evidence_scores"
         ],
 
-        # Original log entries supporting each diagnosis
         "supporting_evidence": diagnosis["evidence"],
 
         "confidence_percentage": diagnosis[
@@ -94,7 +117,22 @@ def collect_investigation_data(scenario):
             "confidence_level"
         ],
 
-        "investigation_note": diagnosis["diagnosis_note"]
+        "investigation_note": diagnosis["diagnosis_note"],
+
+        # RAG retrieval results
+        "rag_method": "Semantic retrieval using Sentence Transformers and ChromaDB",
+
+        "rag_query": rag_result["query"],
+
+        "rag_retrieved_count": rag_result[
+            "retrieved_count"
+        ],
+
+        "rag_retrieved_evidence": rag_result[
+            "retrieved_evidence"
+        ],
+
+        "rag_context": rag_result["context"]
     }
 
     return investigation_report
