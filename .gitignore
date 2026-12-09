@@ -1,3 +1,4 @@
+
 # Python environments
 .venv/
 .venv312/
@@ -5,14 +6,27 @@ venv/
 
 # Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
 
-# Environment variables
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
 
 # Vector database
 chroma_db/
 
-# Generated files
+# Generated simulation outputs
+data/simulations/ground_truth.json
+data/simulations/simulated_incident.log
+data/simulations/benchmark_report.json
+data/simulations/evaluation_report.json
+data/simulations/investigation_report.json
+
+# Temporary test uploads
+data/logs/upload_test.log
+
+# Generated system files
 .DS_Store
+Thumbs.db
