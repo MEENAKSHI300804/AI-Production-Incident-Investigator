@@ -9,6 +9,7 @@ import streamlit as st
 # --------------------------------------------------
 
 API_URL = "http://127.0.0.1:8000"
+MAX_FILE_SIZE = 5 * 1024 * 1024
 
 st.set_page_config(
     page_title="Incident Investigator",
@@ -88,9 +89,7 @@ def display_investigation_report(report):
 
     st.divider()
 
-    # --------------------------------------------------
-    # VERIFIED INVESTIGATION RESULTS
-    # --------------------------------------------------
+    # VERIFIED RESULTS
 
     st.subheader("Verified Investigation Results")
 
@@ -140,11 +139,30 @@ def display_investigation_report(report):
         unsafe_allow_html=True
     )
 
-    st.write("")
+    # PREPROCESSING RESULTS
 
-    # --------------------------------------------------
-    # ERROR FREQUENCY CHART
-    # --------------------------------------------------
+    if "raw_logs_count" in report:
+
+        st.subheader("Log Preprocessing")
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Raw Logs",
+            report.get("raw_logs_count", 0)
+        )
+
+        col2.metric(
+            "Valid Logs",
+            report.get("valid_logs_count", 0)
+        )
+
+        col3.metric(
+            "Invalid Logs",
+            report.get("invalid_logs_count", 0)
+        )
+
+    # ERROR FREQUENCY
 
     st.subheader("Error Frequency")
 
@@ -172,9 +190,7 @@ def display_investigation_report(report):
     else:
         st.info("No error frequency data available.")
 
-    # --------------------------------------------------
     # SUPPORTING EVIDENCE
-    # --------------------------------------------------
 
     with st.expander("View Supporting Evidence"):
 
@@ -200,9 +216,7 @@ def display_investigation_report(report):
         else:
             st.info("No supporting evidence available.")
 
-    # --------------------------------------------------
     # INCIDENT TIMELINE
-    # --------------------------------------------------
 
     with st.expander("View Incident Timeline"):
 
@@ -224,20 +238,18 @@ def display_investigation_report(report):
                     "related_errors",
                     []
                 ):
-                    st.write(f"→ {related_error}")
+                    st.write(f"-> {related_error}")
 
                 st.divider()
 
         else:
             st.info("No timeline patterns available.")
 
-    # --------------------------------------------------
     # HISTORICAL RETRIEVAL
-    # --------------------------------------------------
 
     st.divider()
 
-    st.subheader("Historical Evidence – RAG")
+    st.subheader("Historical Evidence - RAG")
 
     retrieved_evidence = historical.get(
         "retrieved_evidence",
@@ -269,9 +281,13 @@ def display_investigation_report(report):
                     f"**Log:** {item.get('log', '')}"
                 )
 
+                distance = item.get(
+                    "cosine_distance",
+                    item.get("distance", "N/A")
+                )
+
                 st.write(
-                    f"**Cosine Distance:** "
-                    f"{item.get('cosine_distance', 'N/A')}"
+                    f"**Cosine Distance:** {distance}"
                 )
 
                 st.json(
@@ -281,9 +297,7 @@ def display_investigation_report(report):
     else:
         st.info("No historical evidence retrieved.")
 
-    # --------------------------------------------------
     # AI RECOMMENDATIONS
-    # --------------------------------------------------
 
     st.divider()
 
@@ -316,12 +330,30 @@ def display_investigation_report(report):
             "AI recommendations were not requested for this investigation."
         )
 
-    # --------------------------------------------------
     # COMPLETE REPORT
-    # --------------------------------------------------
 
     with st.expander("View Complete Investigation JSON"):
         st.json(report)
+
+
+# --------------------------------------------------
+# HELPER: HANDLE API ERRORS
+# --------------------------------------------------
+
+def display_api_error(response):
+
+    try:
+        error_details = response.json().get(
+            "detail",
+            response.text
+        )
+
+    except ValueError:
+        error_details = response.text
+
+    st.error(
+        f"API Error ({response.status_code}): {error_details}"
+    )
 
 
 # --------------------------------------------------
@@ -330,7 +362,7 @@ def display_investigation_report(report):
 
 with st.sidebar:
 
-    st.title("🔍 Incident AI")
+    st.title("Incident AI")
 
     st.caption("Production Incident Investigator")
 
@@ -343,6 +375,7 @@ with st.sidebar:
         [
             "Dashboard",
             "Incident Investigation",
+            "Upload Log File",
             "Investigation History"
         ]
     )
@@ -430,27 +463,20 @@ if page == "Dashboard":
     )
 
     with scenario_col1:
-        st.info("🗄️ Database Failure")
+        st.info("Database Failure")
 
     with scenario_col2:
-        st.warning("💳 Payment Failure")
+        st.warning("Payment Failure")
 
     with scenario_col3:
-        st.error("🌐 API Failure")
+        st.error("API Failure")
 
     with scenario_col4:
-        st.success("📦 Order Failure")
-
-    st.divider()
-
-    st.caption(
-        "AI-assisted diagnosis. Predicted root causes require "
-        "engineering verification."
-    )
+        st.success("Order Failure")
 
 
 # --------------------------------------------------
-# INCIDENT INVESTIGATION PAGE
+# SCENARIO-BASED INVESTIGATION PAGE
 # --------------------------------------------------
 
 elif page == "Incident Investigation":
@@ -458,7 +484,7 @@ elif page == "Incident Investigation":
     st.title("Incident Investigation")
 
     st.write(
-        "Select a production failure scenario to begin an investigation."
+        "Select a simulated production failure to begin an investigation."
     )
 
     scenario = st.selectbox(
@@ -473,11 +499,11 @@ elif page == "Incident Investigation":
 
     include_llm = st.checkbox(
         "Generate AI recommendations using Qwen",
-        value=True
+        value=False
     )
 
     if st.button(
-        "🔍 Start Investigation",
+        "Start Investigation",
         type="primary",
         use_container_width=True
     ):
@@ -503,43 +529,21 @@ elif page == "Incident Investigation":
 
                 result = response.json()
 
-                if result.get("status") == "success":
+                report = result.get(
+                    "investigation_report",
+                    {}
+                )
 
-                    report = result.get(
-                        "investigation_report",
-                        {}
-                    )
-
-                    display_investigation_report(report)
-
-                else:
-
-                    st.error(
-                        "Investigation returned an unsuccessful status."
-                    )
+                display_investigation_report(report)
 
             else:
-
-                try:
-
-                    error_details = response.json().get(
-                        "detail",
-                        response.text
-                    )
-
-                except ValueError:
-                    error_details = response.text
-
-                st.error(
-                    f"API Error ({response.status_code}): "
-                    f"{error_details}"
-                )
+                display_api_error(response)
 
         except requests.exceptions.ConnectionError:
 
             st.error(
                 "Cannot connect to FastAPI. "
-                "Make sure the backend server is running on port 8000."
+                "Make sure the backend is running on port 8000."
             )
 
         except requests.exceptions.Timeout:
@@ -552,6 +556,142 @@ elif page == "Incident Investigation":
         except requests.exceptions.RequestException as error:
 
             st.error(f"Request failed: {error}")
+
+
+# --------------------------------------------------
+# UPLOAD LOG FILE PAGE
+# --------------------------------------------------
+
+elif page == "Upload Log File":
+
+    st.title("Upload Production Logs")
+
+    st.write(
+        "Upload your own production log file to investigate "
+        "errors, identify patterns and retrieve historical evidence."
+    )
+
+    st.markdown(
+        """
+        <div class="info-card">
+            <h3>Supported Files</h3>
+            <p>File formats: .log and .txt</p>
+            <p>Maximum file size: 5 MB</p>
+            <p>Encoding: UTF-8</p>
+            <p>
+                Expected log format:
+                YYYY-MM-DD HH:MM:SS SEVERITY message
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.write("")
+
+    uploaded_file = st.file_uploader(
+        "Choose a production log file",
+        type=["log", "txt"]
+    )
+
+    include_llm_upload = st.checkbox(
+        "Generate AI recommendations using Qwen",
+        value=False,
+        key="upload_include_llm"
+    )
+
+    if uploaded_file is not None:
+
+        st.success(
+            f"Selected file: {uploaded_file.name}"
+        )
+
+        file_content = uploaded_file.getvalue()
+
+        st.write(
+            f"File size: {len(file_content) / 1024:.2f} KB"
+        )
+
+        if len(file_content) > MAX_FILE_SIZE:
+
+            st.error(
+                "File exceeds the maximum allowed size of 5 MB."
+            )
+
+        elif len(file_content) == 0:
+
+            st.error("The selected file is empty.")
+
+        else:
+
+            if st.button(
+                "Analyze Uploaded Logs",
+                type="primary",
+                use_container_width=True
+            ):
+
+                try:
+
+                    with st.spinner(
+                        "Analyzing uploaded logs... "
+                        "This may take a few minutes."
+                    ):
+
+                        files = {
+                            "file": (
+                                uploaded_file.name,
+                                file_content,
+                                uploaded_file.type or "text/plain"
+                            )
+                        }
+
+                        params = {
+                            "include_llm": include_llm_upload
+                        }
+
+                        response = requests.post(
+                            f"{API_URL}/investigate/upload",
+                            params=params,
+                            files=files,
+                            timeout=300
+                        )
+
+                    if response.status_code == 200:
+
+                        result = response.json()
+
+                        st.success(
+                            f"Successfully analyzed: "
+                            f"{result.get('filename', uploaded_file.name)}"
+                        )
+
+                        report = result.get(
+                            "investigation_report",
+                            {}
+                        )
+
+                        display_investigation_report(report)
+
+                    else:
+                        display_api_error(response)
+
+                except requests.exceptions.ConnectionError:
+
+                    st.error(
+                        "Cannot connect to FastAPI. "
+                        "Make sure the backend is running on port 8000."
+                    )
+
+                except requests.exceptions.Timeout:
+
+                    st.error(
+                        "The upload investigation took too long. "
+                        "Check the backend server and try again."
+                    )
+
+                except requests.exceptions.RequestException as error:
+
+                    st.error(f"Upload request failed: {error}")
 
 
 # --------------------------------------------------
