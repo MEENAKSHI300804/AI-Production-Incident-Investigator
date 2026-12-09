@@ -1,4 +1,5 @@
 
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
@@ -9,6 +10,22 @@ from src.analysis.run_simulated_investigation import (
     collect_investigation_from_logs
 )
 
+
+# --------------------------------------------------
+# Logging configuration
+# --------------------------------------------------
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
+
+
+# --------------------------------------------------
+# FastAPI application
+# --------------------------------------------------
 
 app = FastAPI(
     title="AI Production Incident Investigator",
@@ -22,10 +39,20 @@ app = FastAPI(
     version="1.0.0"
 )
 
+
+# --------------------------------------------------
+# Configuration
+# --------------------------------------------------
+
 MAX_FILE_SIZE = 5 * 1024 * 1024
+CHUNK_SIZE = 64 * 1024
 
 ALLOWED_EXTENSIONS = {".log", ".txt"}
 
+
+# --------------------------------------------------
+# Request model
+# --------------------------------------------------
 
 class InvestigationRequest(BaseModel):
     """
@@ -44,10 +71,14 @@ class InvestigationRequest(BaseModel):
     )
 
 
+# --------------------------------------------------
+# Root endpoint
+# --------------------------------------------------
+
 @app.get("/")
 def root():
     """
-    Root endpoint to confirm that the API is running.
+    Confirm that the API is running.
     """
 
     return {
@@ -57,6 +88,10 @@ def root():
         "status": "healthy"
     }
 
+
+# --------------------------------------------------
+# Health endpoint
+# --------------------------------------------------
 
 @app.get("/health")
 def health_check():
@@ -69,6 +104,10 @@ def health_check():
         "service": "incident-investigator-api"
     }
 
+
+# --------------------------------------------------
+# Simulated investigation endpoint
+# --------------------------------------------------
 
 @app.post("/investigate")
 def investigate_incident(request: InvestigationRequest):
@@ -95,9 +134,13 @@ def investigate_incident(request: InvestigationRequest):
         raise HTTPException(
             status_code=400,
             detail=str(error)
-        )
+        ) from error
 
     except Exception as error:
+        logger.exception(
+            "Unexpected error during simulated investigation."
+        )
+
         raise HTTPException(
             status_code=500,
             detail=(
@@ -106,6 +149,10 @@ def investigate_incident(request: InvestigationRequest):
             )
         ) from error
 
+
+# --------------------------------------------------
+# Uploaded log investigation endpoint
+# --------------------------------------------------
 
 @app.post("/investigate/upload")
 async def investigate_uploaded_logs(
@@ -117,37 +164,59 @@ async def investigate_uploaded_logs(
 ):
     """
     Investigate a user-uploaded log file.
+
+    File size is checked while reading in chunks.
+    The uploaded file is closed in every case.
     """
 
-    # Step 1: Validate the filename and extension.
-    filename = file.filename or ""
-
-    extension = Path(filename).suffix.lower()
-
-    if extension not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail="Only .log and .txt files are supported."
-        )
-
     try:
-        # Step 2: Read the uploaded file.
-        file_content = await file.read()
+        # Step 1: Validate the filename and extension.
 
-        # Step 3: Validate file size.
-        if not file_content:
+        filename = file.filename or ""
+        safe_filename = Path(filename).name
+
+        extension = Path(safe_filename).suffix.lower()
+
+        if extension not in ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail="Only .log and .txt files are supported."
+            )
+
+        # Step 2: Read the uploaded file in limited chunks.
+
+        file_chunks = []
+        total_size = 0
+
+        while True:
+            chunk = await file.read(CHUNK_SIZE)
+
+            if not chunk:
+                break
+
+            total_size += len(chunk)
+
+            # Stop reading immediately when the limit is exceeded.
+            if total_size > MAX_FILE_SIZE:
+                raise HTTPException(
+                    status_code=413,
+                    detail="File size exceeds the 5 MB limit."
+                )
+
+            file_chunks.append(chunk)
+
+        # Step 3: Validate empty files.
+
+        if total_size == 0:
             raise HTTPException(
                 status_code=400,
                 detail="The uploaded file is empty."
             )
 
-        if len(file_content) > MAX_FILE_SIZE:
-            raise HTTPException(
-                status_code=413,
-                detail="File size exceeds the 5 MB limit."
-            )
+        file_content = b"".join(file_chunks)
 
         # Step 4: Decode the file.
+
         try:
             decoded_content = file_content.decode("utf-8-sig")
 
@@ -157,27 +226,30 @@ async def investigate_uploaded_logs(
                 detail="File must contain valid UTF-8 text."
             ) from error
 
-        # Step 5: Convert file contents into individual log entries.
+        # Step 5: Convert content into individual log entries.
+
         raw_logs = decoded_content.splitlines()
 
-        if not raw_logs or not any(line.strip() for line in raw_logs):
+        if not any(line.strip() for line in raw_logs):
             raise HTTPException(
                 status_code=400,
                 detail="The uploaded file contains no log entries."
             )
 
         # Step 6: Run the shared investigation pipeline.
+
         report = collect_investigation_from_logs(
             raw_logs=raw_logs,
-            incident_file=Path(filename).name,
+            incident_file=safe_filename,
             scenario="uploaded",
             include_llm=include_llm
         )
 
         # Step 7: Return the investigation report.
+
         return {
             "status": "success",
-            "filename": Path(filename).name,
+            "filename": safe_filename,
             "investigation_type": "uploaded_logs",
             "investigation_report": report
         }
@@ -192,6 +264,10 @@ async def investigate_uploaded_logs(
         ) from error
 
     except Exception as error:
+        logger.exception(
+            "Unexpected error during uploaded log investigation."
+        )
+
         raise HTTPException(
             status_code=500,
             detail=(
@@ -201,4 +277,5 @@ async def investigate_uploaded_logs(
         ) from error
 
     finally:
+        # Always close the uploaded file, including validation failures.
         await file.close()

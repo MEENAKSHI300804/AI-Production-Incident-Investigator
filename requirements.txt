@@ -1,8 +1,20 @@
 
+# AI and Retrieval
 sentence-transformers==6.3.0
 chromadb==1.5.9
-pytest==9.2.0
 ollama==0.6.5
+
+# Backend API
 fastapi==0.166.0
 uvicorn==0.55.0
 python-multipart==0.0.20
+
+# Frontend
+streamlit==1.68.0
+requests==2.34.2
+
+# Data Processing
+pandas==3.1.2
+
+# Testing
+pytest==9.2.0

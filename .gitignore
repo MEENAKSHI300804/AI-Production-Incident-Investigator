@@ -1,10 +1,10 @@
 
-# Python environments
+# Python virtual environments
 .venv/
 .venv312/
 venv/
 
-# Python cache
+# Python cache files
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -30,3 +30,15 @@ data/logs/upload_test.log
 # Generated system files
 .DS_Store
 Thumbs.db
+
+# IDE and editor settings
+.vscode/
+.idea/
+
+# Build and distribution files
+build/
+dist/
+*.egg-info/
+
+# Logs
+*.log

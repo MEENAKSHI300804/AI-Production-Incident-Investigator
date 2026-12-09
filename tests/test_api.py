@@ -381,3 +381,71 @@ def test_upload_endpoint_rejects_invalid_log_entries(monkeypatch):
     assert response.json()["detail"] == (
         "No valid log entries found."
     )
+
+def test_investigate_endpoint_handles_unexpected_error(monkeypatch):
+    """Unexpected investigation errors should return a safe HTTP 500."""
+
+    class MockIncidentAgent:
+
+        def __init__(self, include_llm=True):
+            pass
+
+        def run(self, scenario):
+            raise RuntimeError("Sensitive internal database details")
+
+    monkeypatch.setattr(
+        "src.api.main.IncidentAgent",
+        MockIncidentAgent
+    )
+
+    response = client.post(
+        "/investigate",
+        json={
+            "scenario": "database",
+            "include_llm": False
+        }
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Incident investigation failed. "
+        "Check the server logs for details."
+    )
+
+    assert "Sensitive internal database details" not in response.text
+
+
+def test_upload_endpoint_handles_unexpected_error(monkeypatch):
+    """Unexpected upload errors should return a safe HTTP 500."""
+
+    def mock_collect_investigation_from_logs(
+        raw_logs,
+        incident_file,
+        scenario,
+        include_llm
+    ):
+        raise RuntimeError("Sensitive internal processing details")
+
+    monkeypatch.setattr(
+        "src.api.main.collect_investigation_from_logs",
+        mock_collect_investigation_from_logs
+    )
+
+    response = client.post(
+        "/investigate/upload",
+        files={
+            "file": (
+                "production.log",
+                b"2026-12-09 10:00:00 ERROR Database timeout",
+                "text/plain"
+            )
+        }
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Uploaded log investigation failed. "
+        "Check the server logs for details."
+    )
+
+    assert "Sensitive internal processing details" not in response.text
