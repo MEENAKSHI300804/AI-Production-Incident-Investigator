@@ -1,0 +1,43 @@
+
+# Python virtual environments
+.venv/
+.venv312/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Git
+.git/
+.gitignore
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and model caches
+chroma_db/
+models/
+huggingface/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Generated investigation reports
+data/simulations/investigation_report.json
+data/simulations/evaluation_report.json
+data/simulations/benchmark_report.json

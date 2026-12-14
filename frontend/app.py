@@ -8,7 +8,12 @@ import streamlit as st
 # CONFIGURATION
 # --------------------------------------------------
 
-API_URL = "http://127.0.0.1:8000"
+import os
+
+API_URL = os.getenv(
+    "API_URL",
+    "http://127.0.0.1:8000"
+)
 MAX_FILE_SIZE = 5 * 1024 * 1024
 
 st.set_page_config(

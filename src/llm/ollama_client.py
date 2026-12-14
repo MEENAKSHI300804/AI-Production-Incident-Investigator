@@ -1,28 +1,32 @@
 
-from ollama import chat, ResponseError
+import os
+
+from ollama import Client, ResponseError
 
 
 MODEL_NAME = "qwen2.5:1.5b"
 
+OLLAMA_HOST = os.getenv(
+    "OLLAMA_HOST",
+    "http://localhost:11434"
+)
+
+client = Client(host=OLLAMA_HOST)
+
 
 def generate_response(prompt):
     """
-    Generate an AI response using a local Ollama model.
+    Generate an AI response using an Ollama model.
 
-    Args:
-        prompt (str): Input prompt for the LLM.
-
-    Returns:
-        str: Generated response from the model.
+    The Ollama host can be configured through
+    the OLLAMA_HOST environment variable.
     """
 
-    # Validate input
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Prompt cannot be empty.")
 
     try:
-        # Send prompt to the local Ollama model
-        response = chat(
+        response = client.chat(
             model=MODEL_NAME,
             messages=[
                 {
@@ -32,7 +36,6 @@ def generate_response(prompt):
             ]
         )
 
-        # Extract generated text
         return response.message.content.strip()
 
     except ResponseError as error:
